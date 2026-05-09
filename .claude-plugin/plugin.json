@@ -1,0 +1,9 @@
+{
+  "name": "crew",
+  "description": "Build a crew of named, persona-driven Claude Code agents that persist memory, log their work, and reflect on accumulated experience to propose their own improvements. Includes three skills: recruit (create a crew member), dream (cited-evidence reflection), review-dreams (apply or reject proposals).",
+  "version": "0.1.0",
+  "author": {
+    "name": "Niall Conroy"
+  },
+  "keywords": ["agent", "subagent", "persona", "skills", "crew", "interstellar", "memory", "reflection", "self-improvement"]
+}
