@@ -1,33 +1,9 @@
 ---
 description: List crew members with their state, or show details for a specific one
 argument-hint: "[name]"
+allowed-tools: Bash(bash:*)
 ---
 
-A crew member is any agent with **both** a persona file at `~/.claude/agents/<name>.md` **and** a state directory at `~/.claude/agent-state/<name>/`. Other files in `~/.claude/agents/` (built-in subagents, plugin-shipped agents) are not crew members and must be excluded.
+!`bash ${CLAUDE_PLUGIN_ROOT}/scripts/crew.sh "$ARGUMENTS"`
 
-## If `$ARGUMENTS` is empty — list mode
-
-For each crew member, gather:
-
-- **name** (from filename)
-- **role** — first line of the persona's `description:` frontmatter, truncated to ~60 chars
-- **last log** — date portion of the newest filename in `~/.claude/agent-state/<name>/log/` (excluding `.gitkeep`), or `—`
-- **memory** — count of files in `memory/` excluding `.gitkeep`
-- **last dream** — date of the most recent `## Dream reflection` heading found across log files, or `—`
-
-Display as a compact aligned table. Append a `STALE` flag on the row for any crew member whose last log is more than 14 days before today, or `—`.
-
-If no crew members are found, print: `No crew members yet. Run /recruit to create one.`
-
-## If `$ARGUMENTS` is non-empty — detail mode
-
-Validate `~/.claude/agents/$ARGUMENTS.md` and `~/.claude/agent-state/$ARGUMENTS/` both exist. If not, print an error and stop.
-
-Show:
-
-1. **Persona** — the `description:` frontmatter line, then the first paragraph of the persona body.
-2. **Recent log** — for each of the last 3 dated files in `log/`: filename and the file body.
-3. **Memory** — list of filenames in `memory/`.
-4. **Most recent dream** — the most recent `## Dream reflection` block found in the logs (file path + the block itself), or `—` if none.
-
-Keep output terse — this is a status read, not a report. Use file paths the user can click into. Do not summarize what each section means; the user knows.
+Print the script output above verbatim inside a single fenced code block. Do not summarize, interpret, or add commentary.
