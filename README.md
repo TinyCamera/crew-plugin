@@ -1,6 +1,6 @@
 # crew
 
-> Build a crew of named, persona-driven Claude Code agents that persist memory, log their work, and reflect on accumulated experience to propose their own improvements.
+> Build a crew of named, persona-driven Claude Code agents that persist memory, log their work, and reflect conversationally on accumulated experience.
 
 ## What is a "crew"?
 
@@ -8,7 +8,7 @@ A **crew** is a small set of Claude Code agents you build for yourself, each wit
 
 - A **name** (Interstellar-style by default — TARS, CASE, KIPP, PLEX — though custom names are first-class).
 - A **persona** — focus areas, working style, anti-patterns, strong opinions.
-- A **directory tree** at `~/.claude/agent-state/<name>/` for memory, activity logs, and reflection proposals.
+- A **directory tree** at `~/.claude/agent-state/<name>/` for memory and activity logs.
 - A **subagent definition** at `~/.claude/agents/<name>.md` so other agents can delegate to it.
 - A **shell alias** so you can start a top-level Claude session as that agent (`tars`, `case`, etc.).
 
@@ -20,7 +20,7 @@ The point isn't novelty — it's making generic roles concrete. "Software engine
 
 **Personalization at the role level.** Two software engineers on a real team aren't interchangeable — one prefers TDD, one optimizes for ship velocity, one specializes in performance work. Crew lets you encode that distinction.
 
-**Persistence enables learning.** Activity logs accumulate. Memory files grow. Reflection (`/dream`) finds patterns. Over weeks, a crew member's judgment sharpens in directions you've shaped through corrections — without you having to manually edit prompts every time.
+**Persistence enables learning.** Activity logs accumulate. Memory files grow. Reflection (`/dream`) finds patterns and discusses them with you in real time. Over weeks, a crew member's judgment sharpens in directions you've shaped through corrections — without you having to manually edit prompts every time.
 
 **Dual-mode invocation.** Each crew member works two ways:
 1. As a **subagent** — another agent delegates to them via the Agent tool.
@@ -28,16 +28,13 @@ The point isn't novelty — it's making generic roles concrete. "Software engine
 
 Same persona file feeds both modes.
 
-## The three skills
+## The two skills
 
 ### `/recruit`
 Creates a new crew member. Walks through naming (suggests Interstellar-style candidates, accepts custom names), persona elicitation (3–5 targeted questions about focus / style / anti-patterns), and full scaffolding: persona file, state directory tree, shell alias.
 
 ### `/dream <name>`
-Reflection cycle for a crew member. Reads their accumulated activity log, existing memory, and prior decisions. Proposes changes to memory or persona — **always with cited log evidence**, never speculative. Writes proposals to `~/.claude/agent-state/<name>/pending/`. Does NOT auto-apply.
-
-### `/review-dreams <name>`
-Walks the pending proposal queue. For each: shows rationale, evidence citations, and the proposed change. You pick **approve / reject / edit / defer / skip**. Approved changes are applied and archived. Rejected proposals are archived **with a reason** — and that reason is fed back into future dreams so the same idea doesn't get re-proposed.
+Reflection cycle for a crew member. A subagent reads the accumulated activity log, existing memory, and prior dream-reflection blocks — then surfaces findings to you in chat, **always with cited log evidence**, never speculative. You walk them one at a time: apply (memory edit, persona refinement), refine then apply, or pass on with a one-line reason. A single `## Dream reflection` block is appended to today's log recording what was applied and what was passed on; future dreams read that block to avoid re-surfacing the same patterns. No queue, no review step.
 
 ## Lifecycle of a crew member
 
@@ -50,22 +47,24 @@ Walks the pending proposal queue. For each: shows rationale, evidence citations,
                           │
                           ▼
                   /dream <name>
-              Cited proposals → pending/
+        subagent finds cited patterns
                           │
                           ▼
-              /review-dreams <name>
-        approve / reject / edit / defer
+           conversation: apply / refine / pass
                           │
-                ┌─────────┴─────────┐
-                ▼                   ▼
-        archive/applied/    archive/rejected/
-        (memory/persona     (reason fed back
-         updated)            into next dream)
+                          ▼
+          single "## Dream reflection" block
+          appended to today's log file
+          (Applied: ... / Passed on: ... + reasons)
+                          │
+                          ▼
+        next dream reads it, won't re-surface
+        the same patterns
 ```
 
 ## Installation
 
-This plugin contains three skills. The crew member personas you create are personal and stay on your machine — they're not part of the plugin.
+This plugin contains two skills. The crew member personas you create are personal and stay on your machine — they're not part of the plugin.
 
 ### As a Claude Code plugin (recommended)
 
@@ -108,9 +107,8 @@ The plugin's skills load when you launch Claude with the `--plugin-dir` flag.
 Symlink or copy the skills into `~/.claude/skills/`:
 
 ```bash
-ln -s ~/work/crew-plugin/skills/recruit       ~/.claude/skills/recruit
-ln -s ~/work/crew-plugin/skills/dream         ~/.claude/skills/dream
-ln -s ~/work/crew-plugin/skills/review-dreams ~/.claude/skills/review-dreams
+ln -s ~/work/crew-plugin/skills/recruit ~/.claude/skills/recruit
+ln -s ~/work/crew-plugin/skills/dream   ~/.claude/skills/dream
 ```
 
 ## Quick start
@@ -141,12 +139,8 @@ What the skills create:
 ~/.claude/agent-state/
   tars/
     memory/                       # persistent learned preferences/patterns
-    log/                          # daily activity log (raw material for /dream)
-    pending/                      # dream proposals awaiting /review-dreams
-    archive/
-      applied/                    # accepted proposals
-      rejected/                   # rejected — with reason; feeds future dreams
-      stale/                      # untouched 30+ days; auto-aged out
+    log/                          # daily activity log (raw material for /dream;
+                                  # also where /dream appends its reflection blocks)
 
 ~/.claude/crew-aliases.sh         # all crew shell aliases, one per crew member
 ```
@@ -190,19 +184,19 @@ A few principles the skills lean on:
 
 ### Cited evidence over creative writing
 
-`/dream` is the riskiest part of the system — without grounding, an agent reflecting on its own work tends to hallucinate plausible-sounding "improvements" that drift the persona over time. The skill enforces a rule: **every proposal must cite specific log entries**. Patterns cited twice or more are stronger than one-off observations. Proposals without citations are invalid and aren't written.
+`/dream` is the riskiest part of the system — without grounding, an agent reflecting on its own work tends to hallucinate plausible-sounding "improvements" that drift the persona over time. The skill enforces a rule: **every finding must cite specific log entries**. Patterns cited twice or more are stronger than one-off observations. Findings without citations are dropped before they reach the conversation.
 
-### Rejection reasons are the real feedback signal
+### Passed-on reasons are the real feedback signal
 
-When you reject a proposal, the skill asks for a one-line reason and stores it in `archive/rejected/`. Future dreams read that archive and avoid re-proposing the same idea. Without this, you'd see the same proposal cycle back every dream and quickly disable the system.
+When you pass on a finding, the dream-reflection log block captures a one-line reason. Future dreams read those reasons and avoid re-surfacing the same idea. Without this, you'd see the same suggestion cycle back every dream and quickly disable the system. A curt reason is fine — capture *something*.
 
 ### The activity log is the only ground truth
 
-Reflection only works if there's something to reflect on. Crew member personas are scaffolded with an instruction to append a short log entry at end of each meaningful session — three sections: *what I did / what worked / what got corrected*. Keep entries terse; they're raw material, not prose.
+Reflection only works if there's something to reflect on. Crew member personas are scaffolded with an instruction to append a short log entry at end of each meaningful session — three sections: *what I did / what worked / what got corrected*. Keep entries terse; they're raw material, not prose. `/dream` appends its own `## Dream reflection` blocks to the same daily log file — same surface, no separate archive.
 
 ### Persona changes are the highest-risk approval
 
-Memory updates are reversible (delete the file). Persona changes drift identity. The `review-dreams` skill always confirms persona edits twice before applying.
+Memory updates are reversible (delete the file). Persona changes drift identity. `/dream` always confirms persona edits twice and re-shows the diff before applying.
 
 ### Dual-mode pushback
 
@@ -231,9 +225,8 @@ Edits take effect on the persona's next invocation.
 
 ## What's not built yet
 
-- **Cross-agent propose mechanism.** A crew member writing a proposal directly into another's `pending/` queue (with `proposed_by` provenance) is documented as a pattern in the `dream` skill but not exercised. Mechanically it works today — the format is the same; it's just a habit to develop.
+- **Cross-agent dreaming.** One crew member running `/dream` for another (e.g., CASE running dream for TARS) is documented as a pattern in the `dream` skill but not exercised. Mechanically it works today.
 - **Scheduled dreaming.** `/dream` runs on demand. Wrapping it in a recurring schedule (e.g., weekly per crew member) is straightforward via Claude Code's `schedule` skill once cadence and signal-to-noise feel right.
-- **Auto-apply tiers.** All proposals currently require explicit review. Trivial-tier auto-apply (typo fixes, removing unused memories) is a natural future addition once you trust the system.
 
 ## License
 

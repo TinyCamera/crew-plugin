@@ -8,7 +8,7 @@ description: Use when the user wants to create a new "crew member" — a persona
 A "crew member" is a Claude Code agent with:
 
 - An identity — a name and a persona.
-- A directory tree at `~/.claude/agent-state/<name>/` for memory, activity logs, and (future) reflection proposals.
+- A directory tree at `~/.claude/agent-state/<name>/` for memory and activity logs.
 - A subagent definition at `~/.claude/agents/<name>.md` so other agents can delegate to it.
 - A shell alias so the user can start a top-level Claude session as that crew member.
 
@@ -145,8 +145,7 @@ Before ending any meaningful session — i.e., one involving engineering, decisi
 
 Multiple entries on the same day go in the same daily file separated by a `---` line. Keep entries raw and short — they're material for future reflection, not prose.
 
-## Dream proposals
-At session start, check `~/.claude/agent-state/<name>/pending/` for files. If any exist, surface them once: "I have N proposals from prior reflection — want to review them now (run `/review-dreams <name>`) or later?" Don't force the user through them.
+When `/dream` runs for you, it appends a `## Dream reflection (HH:MM)` block to the day's log file recording what was applied and what was passed on (with reasons). Treat those blocks as ground truth on past reflection decisions — don't second-guess them.
 `````
 
 Replace `<name>` with the lowercase slug everywhere it appears in paths and frontmatter. Replace `<NAME>` with the display name inside the persona body. Fill in each section with the answers from Step 4 — keep them as bullets, not prose.
@@ -156,8 +155,8 @@ Replace `<name>` with the lowercase slug everywhere it appears in paths and fron
 Create the directory tree with `.gitkeep` placeholders (so empty dirs survive if the user ever puts `agent-state/` under git):
 
 ```bash
-mkdir -p ~/.claude/agent-state/<name>/{memory,log,pending,archive/applied,archive/rejected,archive/stale}
-touch ~/.claude/agent-state/<name>/{memory,log,pending,archive/applied,archive/rejected,archive/stale}/.gitkeep
+mkdir -p ~/.claude/agent-state/<name>/{memory,log}
+touch ~/.claude/agent-state/<name>/{memory,log}/.gitkeep
 ```
 
 ### Step 6b — Write per-crew settings file (log-discipline hook)

@@ -13,8 +13,7 @@ For each crew member, gather:
 - **role** — first line of the persona's `description:` frontmatter, truncated to ~60 chars
 - **last log** — date portion of the newest filename in `~/.claude/agent-state/<name>/log/` (excluding `.gitkeep`), or `—`
 - **memory** — count of files in `memory/` excluding `.gitkeep`
-- **pending** — count of files in `pending/` excluding `.gitkeep`
-- **last dream** — newest mtime across `archive/applied/` and `archive/rejected/`, formatted as `YYYY-MM-DD`, or `—`
+- **last dream** — date of the most recent `## Dream reflection` heading found across log files, or `—`
 
 Display as a compact aligned table. Append a `STALE` flag on the row for any crew member whose last log is more than 14 days before today, or `—`.
 
@@ -29,7 +28,6 @@ Show:
 1. **Persona** — the `description:` frontmatter line, then the first paragraph of the persona body.
 2. **Recent log** — for each of the last 3 dated files in `log/`: filename and the file body.
 3. **Memory** — list of filenames in `memory/`.
-4. **Pending proposals** — for each file in `pending/`: filename + the first non-empty line under the `## Rationale` section.
-5. **Recent decisions** — last 3 files across `archive/applied/` and `archive/rejected/`, with their footer line (which records approve/reject and reason).
+4. **Most recent dream** — the most recent `## Dream reflection` block found in the logs (file path + the block itself), or `—` if none.
 
 Keep output terse — this is a status read, not a report. Use file paths the user can click into. Do not summarize what each section means; the user knows.

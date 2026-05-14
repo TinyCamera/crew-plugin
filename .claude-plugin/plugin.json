@@ -1,7 +1,7 @@
 {
   "name": "crew",
-  "description": "Build a crew of named, persona-driven Claude Code agents that persist memory, log their work, and reflect on accumulated experience to propose their own improvements. Includes three skills: recruit (create a crew member), dream (cited-evidence reflection), review-dreams (apply or reject proposals).",
-  "version": "0.1.0",
+  "description": "Build a crew of named, persona-driven Claude Code agents that persist memory, log their work, and reflect conversationally on accumulated experience. Includes two skills: recruit (create a crew member) and dream (cited-evidence reflection, applied inline through conversation).",
+  "version": "0.2.0",
   "author": {
     "name": "Niall Conroy"
   },

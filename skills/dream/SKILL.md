@@ -1,52 +1,46 @@
 ---
 name: dream
-description: Use when the user wants a crew member to reflect on their accumulated activity log and propose updates to memory or persona, grounded in cited evidence. Writes proposals to that crew member's pending/ directory for later review with /review-dreams.
+description: Use when the user wants a crew member to reflect conversationally on their accumulated activity log and discuss possible updates to memory or persona, grounded in cited evidence. Findings are surfaced in chat and applied (or passed on) in real time — no separate review step.
 ---
 
-# Dream — Reflect and Propose
+# Dream — Reflect and Discuss
 
-A "dream" is a reflection cycle for a crew member. The crew member's accumulated activity log is the raw material; the output is a set of proposed changes (memory updates, persona refinements) grounded in cited evidence from that log.
+A "dream" is a reflection cycle for a crew member. The crew member's accumulated activity log is the raw material; the output is a **conversation** with the user about what's worth changing in their memory or persona, with any agreed changes applied inline.
 
-This skill is invoked manually as `/dream <crew-name>` or `/dream` (which will ask which crew member). It can be scheduled later via the `schedule` skill once the workflow is proven.
+This skill is invoked manually as `/dream <crew-name>` or `/dream` (which will ask which crew member).
 
-## What dreams produce
+## How dreams work
 
-Dreams produce **proposals**, written as markdown files to `~/.claude/agent-state/<name>/pending/`. Proposals are not auto-applied — they're reviewed with `/review-dreams <name>`.
+A subagent reads the crew member's logs, memory, and persona and surfaces what it noticed. The main session then walks those findings with the user one at a time. Each finding either gets applied (memory or persona change) or passed on (with a one-line reason). At the end, the main session writes a single log entry recording what was discussed and decided — so the next dream's subagent can see what was already accepted or already passed on, and won't keep re-proposing the same ideas.
 
-Proposal types:
-
-- **new-memory** — create a new memory file the crew member should read at session start.
-- **update-memory** — edit an existing memory file.
-- **remove-memory** — delete a memory that's been superseded or is no longer cited.
-- **update-persona** — refine the persona file (HIGH RISK — only propose with strong, repeated evidence).
+There is no `pending/` queue, no separate `/review-dreams` step, no proposal files. Memory and logs are the only persistent surfaces.
 
 ## The cited-evidence rule
 
-**Every proposal MUST cite specific log entries as evidence.** A proposal with no citations is invalid and must not be written. This is the only thing standing between useful reflection and confidently plausible noise. Patterns cited twice or more are stronger than one-off observations.
+**Every finding the subagent surfaces MUST cite specific log entries as evidence.** A finding with no citation is invalid and must be dropped before reaching the user. This is the only thing standing between useful reflection and confidently plausible noise. Patterns cited twice or more are stronger signals than one-off observations. When walking findings with the user, lead with the citation so they can probe the actual log if they want.
 
 ## Workflow
 
 ### Step 1 — Identify the crew member
 
-- If the skill was invoked as `/dream <name>`, use that name.
-- Otherwise list crew members in `~/.claude/agents/` and ask the user which one to dream for.
-- Confirm `~/.claude/agents/<name>.md` exists. If not, error out — the user can't dream for a crew member that hasn't been recruited.
+- If invoked as `/dream <name>`, use that name.
+- Otherwise list crew members in `~/.claude/agents/` and ask which one.
+- Confirm `~/.claude/agents/<name>.md` exists. If not, error out — can't dream for a crew member that hasn't been recruited.
 - Confirm `~/.claude/agent-state/<name>/log/` has at least one log file. If empty, print "No log entries yet — nothing to reflect on" and stop.
 
 ### Step 2 — Launch a reflection subagent
 
-Don't read all the log and memory files into the main session — it wastes context. Launch a `general-purpose` subagent to do the analysis and return structured proposals.
+Don't read all the log and memory files into the main session — it wastes context as logs grow. Launch a `general-purpose` subagent and have it return findings in prose.
 
-Use this subagent prompt (substitute the crew member's name):
+Use this prompt (substitute the crew member's name):
 
 ```
-You are reflecting on the accumulated work of a Claude Code crew member named <NAME>. Your job is to find well-evidenced patterns in their activity log and propose changes to their memory or persona.
+You are reflecting on the accumulated work of a Claude Code crew member named <NAME>. Your job is to find well-evidenced patterns in their activity log and surface possible changes to their memory or persona, for a human to discuss with the user.
 
 Read:
-1. The crew member's persona at ~/.claude/agents/<name>.md
-2. All log files in ~/.claude/agent-state/<name>/log/ (raw material — what the crew member did, what worked, what got corrected)
+1. The persona at ~/.claude/agents/<name>.md
+2. All log files in ~/.claude/agent-state/<name>/log/ — pay special attention to any "Dream reflection" sections in those logs, which record what was previously accepted or passed on (with reasons). Do NOT re-surface anything already accepted or already passed on, unless there is substantially new evidence — and if so, acknowledge the prior decision in your finding.
 3. All existing memory files in ~/.claude/agent-state/<name>/memory/
-4. Existing rejected proposals in ~/.claude/agent-state/<name>/archive/rejected/ (so you don't re-propose what's been declined)
 
 Look for:
 - Recurring user corrections (3+ similar corrections = strong signal for a new memory or persona refinement)
@@ -55,65 +49,57 @@ Look for:
 - Existing memories that haven't been referenced in recent sessions (candidates for removal)
 - Patterns where the persona's stated approach diverges from actual behavior in logs
 
-For each proposal, return:
-- type: new-memory | update-memory | remove-memory | update-persona
-- target: relative path under ~/.claude/agent-state/<name>/ (e.g., "memory/go-modules.md") or for persona changes "agents/<name>.md"
-- rationale: why this matters (1-3 sentences)
-- evidence: list of log file references with quoted excerpts (REQUIRED — minimum 1 citation, ideally 2 or more for stronger signals)
-- proposed_change: full content for new files; unified diff for edits; just the path for removals
+For each finding, return:
+- A one-line headline ("Worth adding a memory about X", "Persona claims Y but behavior shows Z", etc.)
+- The kind of change it suggests: new memory / update memory / remove memory / persona refinement
+- The target file path under ~/.claude/agent-state/<name>/ (or ~/.claude/agents/<name>.md for persona)
+- 1-3 sentences of rationale
+- Evidence: at least one log file reference with a short quoted excerpt (REQUIRED — drop the finding if you don't have a real citation)
+- A concrete suggestion the user can react to (the proposed memory text, the proposed edit, etc.)
 
-If a proposal would re-propose something already in archive/rejected/, only include it if there's substantially new evidence — and explicitly cite the new evidence and acknowledge the prior rejection in the rationale.
+If you cannot find any well-evidenced patterns, return an empty list. Do not invent findings to fill space. Fewer high-quality findings beat many speculative ones.
 
-If you cannot find any well-evidenced patterns, return an empty list. Do not invent proposals to fill space — fewer high-quality proposals beat many speculative ones.
-
-Report under 1500 words. Format proposals as a numbered list, with all fields clearly labelled.
+Report under 1500 words. Number the findings so the main session can walk them in order. Plain prose is fine — there is no rigid schema.
 ```
 
-### Step 3 — Write proposals to pending/
+### Step 3 — Walk findings with the user
 
-For each proposal returned by the subagent, write a file to:
+For each finding the subagent returns:
+
+1. Show the headline, target, rationale, and the cited evidence (quoted excerpt + log file path).
+2. Show the concrete suggestion.
+3. Let the conversation breathe — the user may want to probe the log, refine the wording, ask for context, or decide quickly. Follow their lead. Don't force a five-option menu; just discuss.
+4. Land on one of:
+   - **Apply it** — write/update/delete the memory file or persona file. For persona edits, **confirm twice and re-show the final diff before writing** — persona drift is irreversible in a way memory isn't.
+   - **Pass on it** — capture a one-line reason. Keep it terse; a curt reason is fine, but capture *something*, since the next dream reads these.
+   - **Refine then apply** — iterate on the wording with the user, then apply the refined version.
+
+If the subagent returned no findings, say so plainly ("No well-evidenced patterns this time — sweet dreams.") and skip Step 4.
+
+### Step 4 — Write a single dream-summary log entry
+
+At the end of the conversation, append one entry to today's log file at `~/.claude/agent-state/<name>/log/<YYYY-MM-DD>.md`. If the file already exists, separate with a `---` line.
+
+Use this shape:
 
 ```
-~/.claude/agent-state/<name>/pending/<YYYY-MM-DD>-<HHMM>-<slug>.md
+## Dream reflection (<HH:MM>)
+
+**Applied:**
+- <one-line summary of the change> — `<file path written>`
+- ...
+
+**Passed on:**
+- <one-line summary of the finding> — <reason from the user>
+- ...
 ```
 
-Where `<slug>` is a kebab-case summary of the proposal target (e.g., `update-memory-go-modules`).
+Omit either section if it's empty. If nothing came of the dream at all (no findings, or all findings were passed without strong reasons), still write a minimal `## Dream reflection (HH:MM)` entry with a single line noting that — so the next dream's subagent knows reflection happened on this date and doesn't keep raising the same dry patterns.
 
-Use this format:
-
-`````markdown
----
-type: <type>
-target: <path>
-proposed_at: <YYYY-MM-DD>
----
-
-## Rationale
-<rationale from subagent>
-
-## Evidence
-- `<log file path>`: "<quoted excerpt>"
-- `<log file path>`: "<quoted excerpt>"
-
-## Proposed change
-<full file body, OR unified diff, OR path-to-remove>
-`````
-
-**If a proposal has no evidence citations, do not write it.** Skip silently and note the skip in the summary.
-
-### Step 4 — Summary
-
-Print:
-
-- How many log files were analyzed.
-- How many proposals were written, broken down by type.
-- A one-line preview of each proposal.
-- Reminder: review with `/review-dreams <name>`.
-
-If the subagent returned no proposals, print: "No well-evidenced patterns found. Sweet dreams."
+This entry is the entire persistence mechanism: the subagent next time reads it and treats accepted items as already-known and passed-on items as already-considered. No archive directories, no proposal files.
 
 ## Notes
 
-- Dreams are **read-only** on memory and persona files. They only write to `pending/`. Approval and application happen in `/review-dreams`.
-- Dreams should be cheap to skip. If there's not enough log material, say so and stop — don't pad.
-- Cross-agent dreaming: another crew member can also write proposals into a target's `pending/` directory (e.g., CASE proposing improvements for TARS). The format is the same; the proposal file should include `proposed_by: <other-crew-name>` in its frontmatter so the reviewer knows where it came from.
+- Findings are **discussed**, not queued. If the user wants to come back to one later, they can — just leave it un-applied and note it in the "Passed on" section with reason "want to think on it" (or similar). It'll re-surface on the next dream if the evidence still supports it.
+- Cross-agent dreaming: another crew member can invoke `/dream` for a different target (e.g., CASE running dream for TARS). The subagent prompt is the same; the dream-summary log entry should note who ran the dream in the headline (`## Dream reflection (HH:MM, run by CASE)`).
+- Memory edits are reversible (delete or edit the file). Persona edits are not — always confirm twice.
